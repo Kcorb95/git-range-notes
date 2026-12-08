@@ -7,6 +7,7 @@ import re
 import subprocess
 
 
+BREAKING_HEADING = "Breaking changes"
 SECTIONS = {
     "feat": "Features",
     "fix": "Fixes",
@@ -16,7 +17,12 @@ SECTIONS = {
     "other": "Other changes",
 }
 CONVENTIONAL_SUBJECT = re.compile(
-    r"(?P<kind>[a-zA-Z][a-zA-Z0-9-]*)(?:\((?P<scope>[^()\r\n]+)\))?: +(?P<summary>.+)"
+    r"(?P<kind>[a-zA-Z][a-zA-Z0-9-]*)(?:\((?P<scope>[^()\r\n]+)\))?"
+    r"(?P<breaking>!)?: +(?P<summary>.+)"
+)
+FOOTER = re.compile(
+    r"(?P<token>BREAKING CHANGE|[a-zA-Z][a-zA-Z0-9-]*)"
+    r"(?P<separator>: +| (?=#))(?P<value>.+)"
 )
 
 
@@ -24,6 +30,7 @@ CONVENTIONAL_SUBJECT = re.compile(
 class Commit:
     sha: str
     subject: str
+    body: str
 
 
 @dataclass(frozen=True)
@@ -32,20 +39,46 @@ class Entry:
     kind: str
     scope: str | None
     summary: str
+    breaking: bool
+    breaking_detail: str | None
+
+
+def breaking_footer(body: str) -> str | None:
+    """Read a breaking-change trailer from the final paragraph of the commit body."""
+    paragraph = body.strip().rsplit("\n\n", 1)[-1]
+    lines = paragraph.splitlines()
+    if not lines or not FOOTER.fullmatch(lines[0]):
+        return None
+
+    details = []
+    for line in lines:
+        footer = FOOTER.fullmatch(line)
+        if footer:
+            if details:
+                break
+            is_breaking_token = footer["token"] in {"BREAKING CHANGE", "BREAKING-CHANGE"}
+            if is_breaking_token and footer["separator"].startswith(":"):
+                details.append(footer["value"])
+        elif details:
+            details.append(line.strip())
+    return " ".join(details) if details else None
 
 
 def classify(commit: Commit) -> Entry:
     subject = commit.subject.strip()
     match = CONVENTIONAL_SUBJECT.fullmatch(subject)
+    detail = breaking_footer(commit.body)
     if match:
         return Entry(
             commit.sha,
             match["kind"].lower(),
             match["scope"],
             match["summary"],
+            bool(match["breaking"] or detail),
+            detail,
         )
     kind = "revert" if subject.startswith('Revert "') else "other"
-    return Entry(commit.sha, kind, None, subject or "(no subject)")
+    return Entry(commit.sha, kind, None, subject or "(no subject)", bool(detail), detail)
 
 
 def escape_markdown(value: str) -> str:
@@ -59,16 +92,18 @@ def render_markdown(entries: list[Entry]) -> str:
 
     groups: dict[str, list[Entry]] = defaultdict(list)
     for entry in entries:
-        groups[SECTIONS.get(entry.kind, SECTIONS["other"])].append(entry)
+        heading = BREAKING_HEADING if entry.breaking else SECTIONS.get(entry.kind, SECTIONS["other"])
+        groups[heading].append(entry)
 
     lines = ["# Release notes"]
-    for heading in SECTIONS.values():
+    for heading in (BREAKING_HEADING, *SECTIONS.values()):
         if heading not in groups:
             continue
         lines.extend(("", f"## {heading}", ""))
         for entry in groups[heading]:
             scope = f"**{escape_markdown(entry.scope)}:** " if entry.scope else ""
-            lines.append(f"- {scope}{escape_markdown(entry.summary)} (`{entry.sha[:12]}`)")
+            detail = f" — {escape_markdown(entry.breaking_detail)}" if entry.breaking_detail else ""
+            lines.append(f"- {scope}{escape_markdown(entry.summary)}{detail} (`{entry.sha[:12]}`)")
     return "\n".join(lines)
 
 
@@ -99,7 +134,7 @@ def read_commits(repo: str, revision: str) -> list[Commit]:
         "--no-color",
         "--encoding=UTF-8",
         "-z",
-        "--format=%H%x00%s",
+        "--format=%H%x00%s%x00%b",
         "--end-of-options",
         revision,
         "--",
@@ -108,7 +143,9 @@ def read_commits(repo: str, revision: str) -> list[Commit]:
         return []
 
     fields = output.removesuffix("\0").split("\0")
-    return [Commit(sha, subject) for sha, subject in zip(fields[::2], fields[1::2])]
+    if len(fields) % 3:
+        raise RuntimeError("Git returned an incomplete commit record")
+    return [Commit(*fields[index:index + 3]) for index in range(0, len(fields), 3)]
 
 
 def main(argv: list[str] | None = None) -> int:
