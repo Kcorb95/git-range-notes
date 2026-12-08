@@ -106,6 +106,21 @@ class ReleaseNotesCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), [])
 
+    def test_type_filters_keep_any_selected_type(self):
+        result = self.run_cli("v1.0.0..HEAD", "--type", "FIX", "--type", "docs", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual([entry["kind"] for entry in json.loads(result.stdout)], ["fix", "docs"])
+
+    def test_breaking_filter_intersects_with_type_filter(self):
+        breaking = self.run_cli("v1.0.0..HEAD", "--breaking-only", "--type", "fix", "--format", "json")
+        excluded = self.run_cli("v1.0.0..HEAD", "--breaking-only", "--type", "docs", "--format", "json")
+
+        self.assertEqual(breaking.returncode, 0, breaking.stderr)
+        self.assertEqual(excluded.returncode, 0, excluded.stderr)
+        self.assertEqual([entry["sha"] for entry in json.loads(breaking.stdout)], [self.fix_sha])
+        self.assertEqual(json.loads(excluded.stdout), [])
+
     def test_invalid_revision_reports_an_error_without_output(self):
         result = self.run_cli("unknown-revision..HEAD", "--format", "json")
 
