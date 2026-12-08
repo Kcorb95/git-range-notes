@@ -51,6 +51,10 @@ subject and
 `BREAKING CHANGE` or `BREAKING-CHANGE` in the final footer block mark a
 commit as breaking. Breaking changes appear first.
 
+Use `--github-repo owner/project` to link commit IDs to GitHub when you
+paste Markdown into a release description. The command uses the supplied
+repository name and makes no GitHub requests.
+
 Use `--format json` to get an array of entries in Git log order.
 
 ```json
