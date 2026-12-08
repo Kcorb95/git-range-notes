@@ -14,6 +14,13 @@ Use `--since-tag` in place of a range to start after the closest tag on
 the first-parent history of `HEAD`. Supply an explicit range for a first
 release or a clone with missing tags.
 
+For a component release, repeat `--path` to include commits touching any
+of the supplied Git pathspecs. Paths are relative to the selected directory.
+
+```sh
+python3 git_range_notes.py --since-tag --repo ../monorepo --path packages/cli --path shared/
+```
+
 Markdown groups features, fixes, performance changes, reverts, and docs.
 It puts breaking changes first. Both `!` in a conventional subject and
 `BREAKING CHANGE` or `BREAKING-CHANGE` in the final footer block mark a

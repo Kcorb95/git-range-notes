@@ -128,7 +128,7 @@ def range_since_tag(repo: str) -> str:
     return f"refs/tags/{tag}..HEAD"
 
 
-def read_commits(repo: str, revision: str) -> list[Commit]:
+def read_commits(repo: str, revision: str, paths: list[str]) -> list[Commit]:
     # NUL delimiters keep Unicode and punctuation in subjects intact.
     output = run_git(
         repo,
@@ -145,6 +145,7 @@ def read_commits(repo: str, revision: str) -> list[Commit]:
         "--end-of-options",
         revision,
         "--",
+        *paths,
     )
     if not output:
         return []
@@ -165,6 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--repo", default=".", help="repository directory (default: current directory)")
     parser.add_argument(
+        "--path", action="append", default=[], metavar="PATHSPEC",
+        help="include commits touching a Git pathspec (repeatable)",
+    )
+    parser.add_argument(
         "--format", choices=("markdown", "json"), default="markdown",
         help="output format (default: markdown)",
     )
@@ -172,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
-        commits = read_commits(args.repo, revision)
+        commits = read_commits(args.repo, revision, args.path)
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")
 
