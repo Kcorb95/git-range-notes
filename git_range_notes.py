@@ -89,16 +89,16 @@ def escape_markdown(value: str) -> str:
 
 
 def render_markdown(entries: list[Entry], title: str = "Release notes") -> str:
-    heading = escape_markdown(title) or "Release notes"
+    title_line = f"# {escape_markdown(title) or 'Release notes'}"
     if not entries:
-        return f"# {heading}\n\nNo commits in this range."
+        return f"{title_line}\n\nNo commits in this range."
 
     groups: dict[str, list[Entry]] = defaultdict(list)
     for entry in entries:
         heading = BREAKING_HEADING if entry.breaking else SECTIONS.get(entry.kind, SECTIONS["other"])
         groups[heading].append(entry)
 
-    lines = [f"# {heading}"]
+    lines = [title_line]
     for heading in (BREAKING_HEADING, *SECTIONS.values()):
         if heading not in groups:
             continue
