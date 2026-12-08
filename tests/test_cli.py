@@ -106,6 +106,24 @@ class ReleaseNotesCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), [])
 
+    def test_first_parent_can_show_merge_titles_without_topic_commits(self):
+        result = self.run_cli("v1.0.0..HEAD", "--first-parent", "--include-merges", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            [entry["summary"] for entry in json.loads(result.stdout)],
+            ["Refresh the landing page", "Merge docs", "revise flags"],
+        )
+
+    def test_including_merges_keeps_topic_commits_by_default(self):
+        result = self.run_cli("v1.0.0..HEAD", "--include-merges", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(
+            [entry["summary"] for entry in json.loads(result.stdout)],
+            ["Refresh the landing page", "Merge docs", "revise flags", "explain café options <in Markdown>"],
+        )
+
     def test_type_filters_keep_any_selected_type(self):
         result = self.run_cli("v1.0.0..HEAD", "--type", "FIX", "--type", "docs", "--format", "json")
 
