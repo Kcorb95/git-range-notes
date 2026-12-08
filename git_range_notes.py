@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 from dataclasses import asdict, dataclass
+from datetime import date
 import json
 import re
 import subprocess
@@ -145,12 +146,18 @@ def read_commits(
     *,
     first_parent: bool = False,
     include_merges: bool = False,
+    since: date | None = None,
+    until: date | None = None,
 ) -> list[Commit]:
     history_options = []
     if first_parent:
         history_options.append("--first-parent")
     if not include_merges:
         history_options.append("--no-merges")
+    if since is not None:
+        history_options.append(f"--since-as-filter={since.isoformat()}T00:00:00Z")
+    if until is not None:
+        history_options.append(f"--until={until.isoformat()}T23:59:59Z")
 
     # NUL delimiters keep Unicode and punctuation in subjects intact.
     output = run_git(
@@ -191,6 +198,16 @@ def github_repository(value: str) -> str:
     return value
 
 
+def calendar_date(value: str) -> date:
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a calendar date in YYYY-MM-DD form") from None
+    if parsed.isoformat() != value:
+        raise argparse.ArgumentTypeError("expected a calendar date in YYYY-MM-DD form")
+    return parsed
+
+
 def recommend_bump(entries: list[Entry]) -> str:
     """Apply the version signals defined by Conventional Commits."""
     if any(entry.breaking for entry in entries):
@@ -224,6 +241,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--first-parent", action="store_true", help="follow the mainline of the selected history")
     parser.add_argument("--include-merges", action="store_true", help="include merge commit messages")
     parser.add_argument(
+        "--since", type=calendar_date, metavar="YYYY-MM-DD",
+        help="include commits on or after this UTC date",
+    )
+    parser.add_argument(
+        "--until", type=calendar_date, metavar="YYYY-MM-DD",
+        help="include commits on or before this UTC date",
+    )
+    parser.add_argument(
         "--format", choices=("markdown", "json", "bump"), default="markdown",
         help="output format (default: markdown)",
     )
@@ -239,12 +264,15 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--github-repo requires Markdown output")
     if args.revision == "":
         parser.error("revision cannot be empty")
+    if args.since is not None and args.until is not None and args.since > args.until:
+        parser.error("--since must be on or before --until")
 
     try:
         revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
         commits = read_commits(
             args.repo, revision, args.path,
             first_parent=args.first_parent, include_merges=args.include_merges,
+            since=args.since, until=args.until,
         )
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")

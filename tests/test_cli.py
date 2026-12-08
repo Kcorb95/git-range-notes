@@ -25,11 +25,11 @@ class ReleaseNotesCliTests(unittest.TestCase):
         cls.git("init", "-q", "-b", "main")
         cls.git("config", "user.name", "Test Author")
         cls.git("config", "user.email", "test@example.test")
-        cls.commit("cli/version.txt", "feat(cli): add initial CLI")
+        cls.commit("cli/version.txt", "feat(cli): add initial CLI", timestamp="2025-03-01T23:59:59Z")
         cls.git("tag", "v1.0.0")
 
         cls.git("checkout", "-q", "-b", "docs")
-        cls.commit("docs/usage.md", "docs: explain café options <in Markdown>")
+        cls.commit("docs/usage.md", "docs: explain café options <in Markdown>", timestamp="2025-03-02T23:59:59Z")
         cls.git("tag", "docs-preview")
 
         cls.git("checkout", "-q", "main")
@@ -37,25 +37,29 @@ class ReleaseNotesCliTests(unittest.TestCase):
             "cli/flags.txt",
             "fix(cli): revise flags",
             "Update the CLI interface.\n\nBREAKING CHANGE: use the new flag\n  in scripts.\nRefs #42",
+            timestamp="2025-03-02T00:00:00Z",
         )
-        cls.git("merge", "-q", "--no-ff", "docs", "-m", "Merge docs")
-        cls.commit("web/index.html", "Refresh the landing page")
+        cls.git("merge", "-q", "--no-ff", "docs", "-m", "Merge docs", timestamp="2025-03-03T00:00:00Z")
+        cls.commit("web/index.html", "Refresh the landing page", timestamp="2025-03-03T00:00:01Z")
 
     @classmethod
-    def git(cls, *args):
+    def git(cls, *args, timestamp=None):
+        env = cls.env.copy()
+        if timestamp is not None:
+            env.update(GIT_AUTHOR_DATE=timestamp, GIT_COMMITTER_DATE=timestamp)
         return subprocess.run(
-            ["git", *args], cwd=cls.repo, env=cls.env, check=True,
+            ["git", *args], cwd=cls.repo, env=env, check=True,
             capture_output=True, encoding="utf-8",
         ).stdout.strip()
 
     @classmethod
-    def commit(cls, path, subject, body=None):
+    def commit(cls, path, subject, body=None, *, timestamp):
         target = cls.repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(subject + "\n", encoding="utf-8")
         cls.git("add", "--", path)
         message = ["-m", subject] if body is None else ["-m", subject, "-m", body]
-        cls.git("commit", "-q", *message)
+        cls.git("commit", "-q", *message, timestamp=timestamp)
         return cls.git("rev-parse", "HEAD")
 
     def run_cli(self, *args):
@@ -105,6 +109,25 @@ class ReleaseNotesCliTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), [])
+
+    def test_date_window_includes_both_edges_of_a_utc_day(self):
+        result = self.run_cli("--since", "2025-03-02", "--until", "2025-03-02", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual([entry["kind"] for entry in json.loads(result.stdout)], ["fix", "docs"])
+
+    def test_date_window_rejects_invalid_and_inverted_dates(self):
+        cases = [
+            (("--since", "2025-02-29"), "YYYY-MM-DD"),
+            (("--since", "2025-03-02", "--until", "2025-03-01"), "on or before"),
+        ]
+        for args, message in cases:
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(message, result.stderr)
 
     def test_first_parent_can_show_merge_titles_without_topic_commits(self):
         result = self.run_cli("v1.0.0..HEAD", "--first-parent", "--include-merges", "--format", "json")

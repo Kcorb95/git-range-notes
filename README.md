@@ -30,6 +30,10 @@ on merged branches. Combine it with `--include-merges` for a summary
 that uses merge commit titles. `--include-merges` also works with the
 default full history.
 
+Use `--since YYYY-MM-DD` or `--until YYYY-MM-DD` to filter by committer
+date. The dates are inclusive and use UTC. `--since` requires Git 2.37+
+for its history traversal.
+
 For a component release, repeat `--path` to include commits touching any
 of the supplied Git pathspecs. Paths are relative to the selected directory.
 
