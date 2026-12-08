@@ -36,9 +36,11 @@ for its history traversal.
 
 For a component release, repeat `--path` to include commits touching any
 of the supplied Git pathspecs. Paths are relative to the selected directory.
+Pair `--since-tag` with `--tag-pattern` to select a component's release
+tags. Quote the pattern so Git can match it.
 
 ```sh
-python3 git_range_notes.py --since-tag --repo ../monorepo --path packages/cli --path shared/
+python3 git_range_notes.py --since-tag --tag-pattern 'cli-v*' --repo ../monorepo --path packages/cli --path shared/
 ```
 
 Repeat `--type` to select commit types such as `feat`, `fix`, or `docs`.

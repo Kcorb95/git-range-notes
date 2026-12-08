@@ -133,9 +133,17 @@ def run_git(repo: str, *args: str) -> str:
     return result.stdout
 
 
-def range_since_tag(repo: str) -> str:
+def range_since_tag(repo: str, pattern: str | None = None) -> str:
     """Find the closest tag on the first-parent history of HEAD."""
-    tag = run_git(repo, "describe", "--tags", "--abbrev=0", "--first-parent", "HEAD").rstrip("\n")
+    match = [] if pattern is None else [f"--match={pattern}"]
+    try:
+        tag = run_git(repo, "describe", "--tags", "--abbrev=0", "--first-parent", *match, "HEAD")
+    except RuntimeError as error:
+        qualifier = "" if pattern is None else f" matching {pattern!r}"
+        raise RuntimeError(
+            f"could not resolve a release tag{qualifier}. Fetch the tags or pass an explicit range.\n{error}"
+        ) from error
+    tag = tag.rstrip("\n")
     return f"refs/tags/{tag}..HEAD"
 
 
@@ -228,6 +236,10 @@ def main(argv: list[str] | None = None) -> int:
         "--since-tag", action="store_true",
         help="start after the closest tag on the first-parent history of HEAD",
     )
+    parser.add_argument(
+        "--tag-pattern", metavar="GLOB",
+        help="match the tag name against a Git glob when using --since-tag",
+    )
     parser.add_argument("--repo", default=".", help="repository directory (default: current directory)")
     parser.add_argument(
         "--path", action="append", default=[], metavar="PATHSPEC",
@@ -264,11 +276,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--github-repo requires Markdown output")
     if args.revision == "":
         parser.error("revision cannot be empty")
+    if args.tag_pattern is not None and not args.since_tag:
+        parser.error("--tag-pattern requires --since-tag")
     if args.since is not None and args.until is not None and args.since > args.until:
         parser.error("--since must be on or before --until")
 
     try:
-        revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
+        if args.since_tag:
+            revision = range_since_tag(args.repo, args.tag_pattern)
+        else:
+            revision = args.revision or "HEAD"
         commits = read_commits(
             args.repo, revision, args.path,
             first_parent=args.first_parent, include_merges=args.include_merges,
