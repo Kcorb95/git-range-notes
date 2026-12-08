@@ -172,6 +172,11 @@ def main(argv: list[str] | None = None) -> int:
         help="include commits touching a Git pathspec (repeatable)",
     )
     parser.add_argument(
+        "--type", action="append", default=[], type=str.lower, metavar="TYPE",
+        help="include a Conventional Commits type (repeatable)",
+    )
+    parser.add_argument("--breaking-only", action="store_true", help="include only breaking changes")
+    parser.add_argument(
         "--format", choices=("markdown", "json"), default="markdown",
         help="output format (default: markdown)",
     )
@@ -189,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.exit(1, f"git-range-notes: {error}\n")
 
     entries = [classify(commit) for commit in commits]
+    if args.type:
+        allowed_types = set(args.type)
+        entries = [entry for entry in entries if entry.kind in allowed_types]
+    if args.breaking_only:
+        entries = [entry for entry in entries if entry.breaking]
     if args.format == "json":
         print(json.dumps([asdict(entry) for entry in entries], ensure_ascii=False, indent=2))
     else:

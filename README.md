@@ -32,6 +32,11 @@ of the supplied Git pathspecs. Paths are relative to the selected directory.
 python3 git_range_notes.py --since-tag --repo ../monorepo --path packages/cli --path shared/
 ```
 
+Repeat `--type` to select commit types such as `feat`, `fix`, or `docs`.
+Use `other` for uncategorized commits. Use `--breaking-only` to keep
+breaking changes. These filters also work together and apply to Markdown
+and JSON output.
+
 ## Output
 
 Markdown groups features, fixes, performance changes, reverts, and docs.
