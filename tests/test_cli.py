@@ -185,6 +185,24 @@ class ReleaseNotesCliTests(unittest.TestCase):
         self.assertEqual([entry["sha"] for entry in json.loads(breaking.stdout)], [self.fix_sha])
         self.assertEqual(json.loads(excluded.stdout), [])
 
+    def test_scope_filter_preserves_the_original_scope_in_output(self):
+        result = self.run_cli("v1.0.0..HEAD", "--scope", "CLI", "--scope", "api", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            [(entry["sha"], entry["scope"]) for entry in json.loads(result.stdout)],
+            [(self.fix_sha, "cli")],
+        )
+
+    def test_type_exclusion_takes_priority_over_selection(self):
+        result = self.run_cli(
+            "v1.0.0..HEAD", "--type", "fix", "--type", "docs",
+            "--exclude-type", "FIX", "--exclude-type", "other", "--format", "json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([entry["kind"] for entry in json.loads(result.stdout)], ["docs"])
+
     def test_bump_output_respects_selection_filters(self):
         cases = [
             (("v1.0.0..HEAD",), "major"),

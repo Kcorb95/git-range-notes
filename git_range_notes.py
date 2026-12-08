@@ -249,6 +249,14 @@ def main(argv: list[str] | None = None) -> int:
         "--type", action="append", default=[], type=str.lower, metavar="TYPE",
         help="include a Conventional Commits type (repeatable)",
     )
+    parser.add_argument(
+        "--exclude-type", action="append", default=[], type=str.lower, metavar="TYPE",
+        help="exclude a Conventional Commits type even when selected by --type (repeatable)",
+    )
+    parser.add_argument(
+        "--scope", action="append", default=[], type=str.casefold, metavar="SCOPE",
+        help="include a Conventional Commits scope (repeatable)",
+    )
     parser.add_argument("--breaking-only", action="store_true", help="include only breaking changes")
     parser.add_argument("--first-parent", action="store_true", help="follow the mainline of the selected history")
     parser.add_argument("--include-merges", action="store_true", help="include merge commit messages")
@@ -298,6 +306,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.type:
         allowed_types = set(args.type)
         entries = [entry for entry in entries if entry.kind in allowed_types]
+    if args.exclude_type:
+        excluded_types = set(args.exclude_type)
+        entries = [entry for entry in entries if entry.kind not in excluded_types]
+    if args.scope:
+        allowed_scopes = set(args.scope)
+        entries = [
+            entry for entry in entries
+            if entry.scope is not None and entry.scope.casefold() in allowed_scopes
+        ]
     if args.breaking_only:
         entries = [entry for entry in entries if entry.breaking]
     if args.format == "json":

@@ -61,6 +61,11 @@ Use `other` for uncategorized commits. Use `--breaking-only` to keep
 breaking changes. These filters also work together and apply to Markdown
 and JSON output.
 
+Repeat `--scope` to keep changes for any named Conventional Commits
+scope. Unscoped commits are skipped when a scope is selected. Repeat
+`--exclude-type` to omit commit types even when `--type` selects them.
+Type and scope matching are case-insensitive.
+
 ## Output
 
 Markdown groups features, fixes, performance changes, reverts, and docs.
