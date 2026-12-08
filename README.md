@@ -1,7 +1,7 @@
 # Git Range Notes
 
-Git Range Notes lists the commits in a Git revision range. It uses Python 3.10+
-and Git and runs without installing Python packages.
+Git Range Notes turns a Git revision range into Markdown release notes or JSON.
+It uses Python 3.10+ and Git and runs without installing Python packages.
 
 ```sh
 python3 /path/to/git_range_notes.py v1.0.0..HEAD --repo /path/to/repository
@@ -9,3 +9,11 @@ python3 /path/to/git_range_notes.py v1.0.0..HEAD --repo /path/to/repository
 
 Use any Git revision range. Without one, the command reads the history
 reachable from `HEAD`. Merge commits are skipped.
+
+Markdown groups features, fixes, performance changes, reverts, and docs.
+It puts breaking changes first. Both `!` in a conventional subject and
+`BREAKING CHANGE` or `BREAKING-CHANGE` in the final footer block mark a
+commit as breaking.
+
+Use `--format json` to get one entry per commit in Git log order. Each entry
+includes the full SHA, type, scope, summary, and breaking-change metadata.

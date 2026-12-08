@@ -2,7 +2,8 @@
 
 import argparse
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
 import re
 import subprocess
 
@@ -152,6 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision", nargs="?", default="HEAD", help="Git revision or range")
     parser.add_argument("--repo", default=".", help="repository directory (default: current directory)")
+    parser.add_argument(
+        "--format", choices=("markdown", "json"), default="markdown",
+        help="output format (default: markdown)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -159,7 +164,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")
 
-    print(render_markdown([classify(commit) for commit in commits]))
+    entries = [classify(commit) for commit in commits]
+    if args.format == "json":
+        print(json.dumps([asdict(entry) for entry in entries], ensure_ascii=False, indent=2))
+    else:
+        print(render_markdown(entries))
     return 0
 
 
