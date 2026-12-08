@@ -10,6 +10,8 @@ import subprocess
 
 
 BREAKING_HEADING = "Breaking changes"
+GIT_EPOCH = date(1970, 1, 1)
+SECONDS_PER_DAY = 24 * 60 * 60
 SECTIONS = {
     "feat": "Features",
     "fix": "Fixes",
@@ -162,10 +164,16 @@ def read_commits(
         history_options.append("--first-parent")
     if not include_merges:
         history_options.append("--no-merges")
-    if since is not None:
-        history_options.append(f"--since-as-filter={since.isoformat()}T00:00:00Z")
+    # Git's raw timestamp syntax bypasses its approximate date parser.
+    if since is not None and since > GIT_EPOCH:
+        lower_bound = (since - GIT_EPOCH).days * SECONDS_PER_DAY
+        history_options.append(f"--since-as-filter=@{lower_bound} +0000")
     if until is not None:
-        history_options.append(f"--until={until.isoformat()}T23:59:59Z")
+        if until < GIT_EPOCH:
+            history_options.append("--max-count=0")
+        else:
+            upper_bound = (until - GIT_EPOCH).days * SECONDS_PER_DAY + SECONDS_PER_DAY - 1
+            history_options.append(f"--until=@{upper_bound} +0000")
 
     # NUL delimiters keep Unicode and punctuation in subjects intact.
     output = run_git(
