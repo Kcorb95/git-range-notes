@@ -139,6 +139,19 @@ class ReleaseNotesCliTests(unittest.TestCase):
         self.assertEqual([entry["sha"] for entry in json.loads(breaking.stdout)], [self.fix_sha])
         self.assertEqual(json.loads(excluded.stdout), [])
 
+    def test_bump_output_respects_selection_filters(self):
+        cases = [
+            (("v1.0.0..HEAD",), "major"),
+            (("HEAD", "--type", "feat"), "minor"),
+            (("v1.0.0..HEAD", "--path", "docs"), "none"),
+        ]
+        for args, expected in cases:
+            with self.subTest(args=args):
+                result = self.run_cli(*args, "--format", "bump")
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected + "\n")
+
     def test_invalid_revision_reports_an_error_without_output(self):
         result = self.run_cli("unknown-revision..HEAD", "--format", "json")
 

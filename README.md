@@ -74,6 +74,11 @@ An empty range prints a short message in Markdown or an empty JSON array.
 Invalid arguments exit with status 2, and Git or filesystem errors exit
 with status 1. Error messages go to standard error.
 
+`--format bump` prints `major` for a breaking change, `minor` for a
+feature, `patch` for a fix, or `none` when the selected commits contain
+no version signal. It uses the highest signal and respects the same range
+and filters as the other formats. It leaves the repository version as-is.
+
 ## Tests
 
 ```sh

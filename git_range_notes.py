@@ -191,6 +191,18 @@ def github_repository(value: str) -> str:
     return value
 
 
+def recommend_bump(entries: list[Entry]) -> str:
+    """Apply the version signals defined by Conventional Commits."""
+    if any(entry.breaking for entry in entries):
+        return "major"
+    kinds = {entry.kind for entry in entries}
+    if "feat" in kinds:
+        return "minor"
+    if "fix" in kinds:
+        return "patch"
+    return "none"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="git-range-notes", description=__doc__)
     selection = parser.add_mutually_exclusive_group()
@@ -212,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--first-parent", action="store_true", help="follow the mainline of the selected history")
     parser.add_argument("--include-merges", action="store_true", help="include merge commit messages")
     parser.add_argument(
-        "--format", choices=("markdown", "json"), default="markdown",
+        "--format", choices=("markdown", "json", "bump"), default="markdown",
         help="output format (default: markdown)",
     )
     parser.add_argument("--title", help="Markdown heading (default: Release notes)")
@@ -221,9 +233,9 @@ def main(argv: list[str] | None = None) -> int:
         help="link commit IDs to this GitHub repository in Markdown output",
     )
     args = parser.parse_args(argv)
-    if args.title is not None and args.format == "json":
+    if args.title is not None and args.format != "markdown":
         parser.error("--title requires Markdown output")
-    if args.github_repo is not None and args.format == "json":
+    if args.github_repo is not None and args.format != "markdown":
         parser.error("--github-repo requires Markdown output")
     if args.revision == "":
         parser.error("revision cannot be empty")
@@ -245,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
         entries = [entry for entry in entries if entry.breaking]
     if args.format == "json":
         print(json.dumps([asdict(entry) for entry in entries], ensure_ascii=False, indent=2))
+    elif args.format == "bump":
+        print(recommend_bump(entries))
     else:
         print(render_markdown(entries, args.title or "Release notes", github_repo=args.github_repo))
     return 0
