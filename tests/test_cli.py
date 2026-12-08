@@ -27,6 +27,7 @@ class ReleaseNotesCliTests(unittest.TestCase):
         cls.git("config", "user.email", "test@example.test")
         cls.commit("cli/version.txt", "feat(cli): add initial CLI", timestamp="2025-03-01T23:59:59Z")
         cls.git("tag", "v1.0.0")
+        cls.git("tag", "cli-v1.0.0")
 
         cls.git("checkout", "-q", "-b", "docs")
         cls.commit("docs/usage.md", "docs: explain café options <in Markdown>", timestamp="2025-03-02T23:59:59Z")
@@ -39,6 +40,7 @@ class ReleaseNotesCliTests(unittest.TestCase):
             "Update the CLI interface.\n\nBREAKING CHANGE: use the new flag\n  in scripts.\nRefs #42",
             timestamp="2025-03-02T00:00:00Z",
         )
+        cls.git("tag", "web-v2.0.0")
         cls.git("merge", "-q", "--no-ff", "docs", "-m", "Merge docs", timestamp="2025-03-03T00:00:00Z")
         cls.commit("web/index.html", "Refresh the landing page", timestamp="2025-03-03T00:00:01Z")
 
@@ -72,13 +74,34 @@ class ReleaseNotesCliTests(unittest.TestCase):
         result = self.run_cli("--since-tag", "--title", "Version 2.0.0")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(result.stdout.startswith("# Version 2.0.0\n\n## Breaking changes"))
-        self.assertIn("**cli:** revise flags — use the new flag in scripts.", result.stdout)
+        self.assertTrue(result.stdout.startswith("# Version 2.0.0\n\n## Documentation"))
         self.assertIn(r"explain café options \<in Markdown\>", result.stdout)
         self.assertIn("Refresh the landing page", result.stdout)
         self.assertNotIn("Refs #42", result.stdout)
         self.assertNotIn("Merge docs", result.stdout)
         self.assertNotIn("initial CLI", result.stdout)
+        self.assertNotIn("revise flags", result.stdout)
+
+    def test_tag_pattern_selects_a_component_boundary(self):
+        result = self.run_cli("--since-tag", "--tag-pattern", "cli-v*", "--path", "cli")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("**cli:** revise flags — use the new flag in scripts.", result.stdout)
+        self.assertNotIn("initial CLI", result.stdout)
+
+    def test_missing_tag_pattern_reports_an_explicit_range_fallback(self):
+        result = self.run_cli("--since-tag", "--tag-pattern", "mobile-v*")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("mobile-v*", result.stderr)
+        self.assertIn("pass an explicit range", result.stderr)
+
+    def test_tag_pattern_requires_tag_selection(self):
+        result = self.run_cli("HEAD", "--tag-pattern", "cli-v*")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--tag-pattern requires --since-tag", result.stderr)
 
     def test_json_preserves_scope_full_sha_and_breaking_metadata(self):
         result = self.run_cli("v1.0.0..HEAD", "--path", "cli", "--format", "json")
