@@ -1,0 +1,121 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "git_range_notes.py"
+
+
+class ReleaseNotesCliTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        workspace = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(workspace.cleanup)
+        cls.repo = Path(workspace.name) / "release example"
+        cls.repo.mkdir()
+        cls.env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        cls.git("init", "-q", "-b", "main")
+        cls.git("config", "user.name", "Test Author")
+        cls.git("config", "user.email", "test@example.test")
+        cls.commit("cli/version.txt", "feat(cli): add initial CLI")
+        cls.git("tag", "v1.0.0")
+
+        cls.git("checkout", "-q", "-b", "docs")
+        cls.commit("docs/usage.md", "docs: explain café options <in Markdown>")
+        cls.git("tag", "docs-preview")
+
+        cls.git("checkout", "-q", "main")
+        cls.fix_sha = cls.commit(
+            "cli/flags.txt",
+            "fix(cli): revise flags",
+            "Update the CLI interface.\n\nBREAKING CHANGE: use the new flag\n  in scripts.\nRefs #42",
+        )
+        cls.git("merge", "-q", "--no-ff", "docs", "-m", "Merge docs")
+        cls.commit("web/index.html", "Refresh the landing page")
+
+    @classmethod
+    def git(cls, *args):
+        return subprocess.run(
+            ["git", *args], cwd=cls.repo, env=cls.env, check=True,
+            capture_output=True, encoding="utf-8",
+        ).stdout.strip()
+
+    @classmethod
+    def commit(cls, path, subject, body=None):
+        target = cls.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(subject + "\n", encoding="utf-8")
+        cls.git("add", "--", path)
+        message = ["-m", subject] if body is None else ["-m", subject, "-m", body]
+        cls.git("commit", "-q", *message)
+        return cls.git("rev-parse", "HEAD")
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo", str(self.repo), *args],
+            env=self.env, capture_output=True, encoding="utf-8",
+        )
+
+    def test_tag_selection_follows_first_parent_and_includes_merged_changes(self):
+        result = self.run_cli("--since-tag", "--title", "Version 2.0.0")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("# Version 2.0.0\n\n## Breaking changes"))
+        self.assertIn("**cli:** revise flags — use the new flag in scripts.", result.stdout)
+        self.assertIn(r"explain café options \<in Markdown\>", result.stdout)
+        self.assertIn("Refresh the landing page", result.stdout)
+        self.assertNotIn("Refs #42", result.stdout)
+        self.assertNotIn("Merge docs", result.stdout)
+        self.assertNotIn("initial CLI", result.stdout)
+
+    def test_json_preserves_scope_full_sha_and_breaking_metadata(self):
+        result = self.run_cli("v1.0.0..HEAD", "--path", "cli", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [{
+            "sha": self.fix_sha,
+            "kind": "fix",
+            "scope": "cli",
+            "summary": "revise flags",
+            "breaking": True,
+            "breaking_detail": "use the new flag in scripts.",
+        }])
+
+    def test_repeated_path_filters_include_changes_to_either_path(self):
+        result = self.run_cli(
+            "v1.0.0..HEAD", "--path", "docs", "--path", "web", "--format", "json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(
+            [entry["summary"] for entry in json.loads(result.stdout)],
+            ["explain café options <in Markdown>", "Refresh the landing page"],
+        )
+
+    def test_empty_range_is_a_success(self):
+        result = self.run_cli("HEAD..HEAD", "--format", "json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [])
+
+    def test_invalid_revision_reports_an_error_without_output(self):
+        result = self.run_cli("unknown-revision..HEAD", "--format", "json")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("unknown-revision..HEAD", result.stderr)
+
+    def test_tag_selection_and_explicit_revision_are_mutually_exclusive(self):
+        result = self.run_cli("v1.0.0..HEAD", "--since-tag")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("--since-tag", result.stderr)
