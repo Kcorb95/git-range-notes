@@ -28,3 +28,4 @@ commit as breaking.
 
 Use `--format json` to get one entry per commit in Git log order. Each entry
 includes the full SHA, type, scope, summary, and breaking-change metadata.
+Use `--title "Version 1.1.0"` to set the heading in Markdown output.

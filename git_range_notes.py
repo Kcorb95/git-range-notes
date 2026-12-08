@@ -83,20 +83,22 @@ def classify(commit: Commit) -> Entry:
 
 
 def escape_markdown(value: str) -> str:
-    """Keep Git subjects and scopes as plain text inside Markdown."""
+    """Keep headings and commit text on one line and escape Markdown syntax."""
+    value = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", value).strip()
     return re.sub(r"([\\`*_{}\[\]()<>#!~&|])", r"\\\1", value)
 
 
-def render_markdown(entries: list[Entry]) -> str:
+def render_markdown(entries: list[Entry], title: str = "Release notes") -> str:
+    heading = escape_markdown(title) or "Release notes"
     if not entries:
-        return "# Release notes\n\nNo commits in this range."
+        return f"# {heading}\n\nNo commits in this range."
 
     groups: dict[str, list[Entry]] = defaultdict(list)
     for entry in entries:
         heading = BREAKING_HEADING if entry.breaking else SECTIONS.get(entry.kind, SECTIONS["other"])
         groups[heading].append(entry)
 
-    lines = ["# Release notes"]
+    lines = [f"# {heading}"]
     for heading in (BREAKING_HEADING, *SECTIONS.values()):
         if heading not in groups:
             continue
@@ -157,7 +159,7 @@ def read_commits(repo: str, revision: str, paths: list[str]) -> list[Commit]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="git-range-notes", description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("revision", nargs="?", help="Git revision or range (default: HEAD)")
     selection.add_argument(
@@ -173,7 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         "--format", choices=("markdown", "json"), default="markdown",
         help="output format (default: markdown)",
     )
+    parser.add_argument("--title", help="Markdown heading (default: Release notes)")
     args = parser.parse_args(argv)
+    if args.title is not None and args.format == "json":
+        parser.error("--title requires Markdown output")
+    if args.revision == "":
+        parser.error("revision cannot be empty")
 
     try:
         revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
@@ -185,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps([asdict(entry) for entry in entries], ensure_ascii=False, indent=2))
     else:
-        print(render_markdown(entries))
+        print(render_markdown(entries, args.title or "Release notes"))
     return 0
 
 
