@@ -10,6 +10,10 @@ python3 /path/to/git_range_notes.py v1.0.0..HEAD --repo /path/to/repository
 Use any Git revision range. Without one, the command reads the history
 reachable from `HEAD`. Merge commits are skipped.
 
+Use `--since-tag` in place of a range to start after the closest tag on
+the first-parent history of `HEAD`. Supply an explicit range for a first
+release or a clone with missing tags.
+
 Markdown groups features, fixes, performance changes, reverts, and docs.
 It puts breaking changes first. Both `!` in a conventional subject and
 `BREAKING CHANGE` or `BREAKING-CHANGE` in the final footer block mark a

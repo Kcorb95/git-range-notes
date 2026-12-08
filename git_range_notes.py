@@ -122,6 +122,12 @@ def run_git(repo: str, *args: str) -> str:
     return result.stdout
 
 
+def range_since_tag(repo: str) -> str:
+    """Find the closest tag on the first-parent history of HEAD."""
+    tag = run_git(repo, "describe", "--tags", "--abbrev=0", "--first-parent", "HEAD").rstrip("\n")
+    return f"refs/tags/{tag}..HEAD"
+
+
 def read_commits(repo: str, revision: str) -> list[Commit]:
     # NUL delimiters keep Unicode and punctuation in subjects intact.
     output = run_git(
@@ -151,7 +157,12 @@ def read_commits(repo: str, revision: str) -> list[Commit]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("revision", nargs="?", default="HEAD", help="Git revision or range")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("revision", nargs="?", help="Git revision or range (default: HEAD)")
+    selection.add_argument(
+        "--since-tag", action="store_true",
+        help="start after the closest tag on the first-parent history of HEAD",
+    )
     parser.add_argument("--repo", default=".", help="repository directory (default: current directory)")
     parser.add_argument(
         "--format", choices=("markdown", "json"), default="markdown",
@@ -160,7 +171,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        commits = read_commits(args.repo, args.revision)
+        revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
+        commits = read_commits(args.repo, revision)
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")
 
