@@ -17,6 +17,19 @@ Pass `--repo` to read a different checkout.
 python3 git_range_notes.py v1.0.0..HEAD --repo ../project --title "Version 1.1.0"
 ```
 
+## Install the command
+
+From a checkout, install the CLI in a virtual environment if you prefer
+using it as a command.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/git-range-notes --repo ../project --since-tag
+```
+
+The build uses setuptools. The installed command has no Python runtime dependencies.
+
 ## Release ranges
 
 The default range includes the history reachable from `HEAD`. Use

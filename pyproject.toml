@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "git-range-notes"
+version = "0.1.0"
+description = "Generate release notes from a local Git history."
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+git-range-notes = "git_range_notes:main"
+
+[tool.setuptools]
+py-modules = ["git_range_notes"]
