@@ -1,14 +1,75 @@
 """Generate release notes from a local Git history."""
 
 import argparse
+from collections import defaultdict
 from dataclasses import dataclass
+import re
 import subprocess
+
+
+SECTIONS = {
+    "feat": "Features",
+    "fix": "Fixes",
+    "perf": "Performance",
+    "revert": "Reverts",
+    "docs": "Documentation",
+    "other": "Other changes",
+}
+CONVENTIONAL_SUBJECT = re.compile(
+    r"(?P<kind>[a-zA-Z][a-zA-Z0-9-]*)(?:\((?P<scope>[^()\r\n]+)\))?: +(?P<summary>.+)"
+)
 
 
 @dataclass(frozen=True)
 class Commit:
     sha: str
     subject: str
+
+
+@dataclass(frozen=True)
+class Entry:
+    sha: str
+    kind: str
+    scope: str | None
+    summary: str
+
+
+def classify(commit: Commit) -> Entry:
+    subject = commit.subject.strip()
+    match = CONVENTIONAL_SUBJECT.fullmatch(subject)
+    if match:
+        return Entry(
+            commit.sha,
+            match["kind"].lower(),
+            match["scope"],
+            match["summary"],
+        )
+    kind = "revert" if subject.startswith('Revert "') else "other"
+    return Entry(commit.sha, kind, None, subject or "(no subject)")
+
+
+def escape_markdown(value: str) -> str:
+    """Keep Git subjects and scopes as plain text inside Markdown."""
+    return re.sub(r"([\\`*_{}\[\]()<>#!~&|])", r"\\\1", value)
+
+
+def render_markdown(entries: list[Entry]) -> str:
+    if not entries:
+        return "# Release notes\n\nNo commits in this range."
+
+    groups: dict[str, list[Entry]] = defaultdict(list)
+    for entry in entries:
+        groups[SECTIONS.get(entry.kind, SECTIONS["other"])].append(entry)
+
+    lines = ["# Release notes"]
+    for heading in SECTIONS.values():
+        if heading not in groups:
+            continue
+        lines.extend(("", f"## {heading}", ""))
+        for entry in groups[heading]:
+            scope = f"**{escape_markdown(entry.scope)}:** " if entry.scope else ""
+            lines.append(f"- {scope}{escape_markdown(entry.summary)} (`{entry.sha[:12]}`)")
+    return "\n".join(lines)
 
 
 def run_git(repo: str, *args: str) -> str:
@@ -61,8 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")
 
-    for commit in commits:
-        print(f"{commit.sha[:12]} {commit.subject}")
+    print(render_markdown([classify(commit) for commit in commits]))
     return 0
 
 
