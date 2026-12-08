@@ -152,6 +152,25 @@ class ReleaseNotesCliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn(message, result.stderr)
 
+    def test_wide_date_window_preserves_all_commits(self):
+        unfiltered = self.run_cli("v1.0.0..HEAD", "--format", "json")
+        result = self.run_cli(
+            "v1.0.0..HEAD", "--since", "0001-01-01", "--until", "9999-12-31", "--format", "json",
+        )
+
+        self.assertEqual(unfiltered.returncode, 0, unfiltered.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(unfiltered.stdout))
+        self.assertEqual(json.loads(result.stdout), json.loads(unfiltered.stdout))
+
+    def test_date_windows_outside_the_history_have_no_commits(self):
+        for args in [("--until", "1969-12-31"), ("--since", "9999-12-31")]:
+            with self.subTest(args=args):
+                result = self.run_cli(*args, "--format", "json")
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), [])
+
     def test_first_parent_can_show_merge_titles_without_topic_commits(self):
         result = self.run_cli("v1.0.0..HEAD", "--first-parent", "--include-merges", "--format", "json")
 
