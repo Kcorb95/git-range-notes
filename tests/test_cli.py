@@ -146,6 +146,22 @@ class ReleaseNotesCliTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("unknown-revision..HEAD", result.stderr)
 
+    def test_github_links_use_the_full_sha_with_a_short_label(self):
+        result = self.run_cli("v1.0.0..HEAD", "--path", "cli", "--github-repo", "project/repo")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            f"[`{self.fix_sha[:12]}`](https://github.com/project/repo/commit/{self.fix_sha})",
+            result.stdout,
+        )
+
+    def test_github_link_rejects_a_full_url_in_place_of_owner_and_repo(self):
+        result = self.run_cli("--github-repo", "https://github.com/project/repo")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("OWNER/REPO", result.stderr)
+
     def test_tag_selection_and_explicit_revision_are_mutually_exclusive(self):
         result = self.run_cli("v1.0.0..HEAD", "--since-tag")
 

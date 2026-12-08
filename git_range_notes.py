@@ -88,7 +88,12 @@ def escape_markdown(value: str) -> str:
     return re.sub(r"([\\`*_{}\[\]()<>#!~&|])", r"\\\1", value)
 
 
-def render_markdown(entries: list[Entry], title: str = "Release notes") -> str:
+def render_markdown(
+    entries: list[Entry],
+    title: str = "Release notes",
+    *,
+    github_repo: str | None = None,
+) -> str:
     title_line = f"# {escape_markdown(title) or 'Release notes'}"
     if not entries:
         return f"{title_line}\n\nNo commits in this range."
@@ -106,7 +111,10 @@ def render_markdown(entries: list[Entry], title: str = "Release notes") -> str:
         for entry in groups[heading]:
             scope = f"**{escape_markdown(entry.scope)}:** " if entry.scope else ""
             detail = f" — {escape_markdown(entry.breaking_detail)}" if entry.breaking_detail else ""
-            lines.append(f"- {scope}{escape_markdown(entry.summary)}{detail} (`{entry.sha[:12]}`)")
+            reference = f"`{entry.sha[:12]}`"
+            if github_repo:
+                reference = f"[{reference}](https://github.com/{github_repo}/commit/{entry.sha})"
+            lines.append(f"- {scope}{escape_markdown(entry.summary)}{detail} ({reference})")
     return "\n".join(lines)
 
 
@@ -171,6 +179,18 @@ def read_commits(
     return [Commit(*fields[index:index + 3]) for index in range(0, len(fields), 3)]
 
 
+def github_repository(value: str) -> str:
+    owner, separator, repository = value.partition("/")
+    if (
+        not separator
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", owner)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+", repository)
+        or repository in {".", ".."}
+    ):
+        raise argparse.ArgumentTypeError("expected a GitHub repository in OWNER/REPO form")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="git-range-notes", description=__doc__)
     selection = parser.add_mutually_exclusive_group()
@@ -196,9 +216,15 @@ def main(argv: list[str] | None = None) -> int:
         help="output format (default: markdown)",
     )
     parser.add_argument("--title", help="Markdown heading (default: Release notes)")
+    parser.add_argument(
+        "--github-repo", type=github_repository, metavar="OWNER/REPO",
+        help="link commit IDs to this GitHub repository in Markdown output",
+    )
     args = parser.parse_args(argv)
     if args.title is not None and args.format == "json":
         parser.error("--title requires Markdown output")
+    if args.github_repo is not None and args.format == "json":
+        parser.error("--github-repo requires Markdown output")
     if args.revision == "":
         parser.error("revision cannot be empty")
 
@@ -220,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps([asdict(entry) for entry in entries], ensure_ascii=False, indent=2))
     else:
-        print(render_markdown(entries, args.title or "Release notes"))
+        print(render_markdown(entries, args.title or "Release notes", github_repo=args.github_repo))
     return 0
 
 
