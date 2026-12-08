@@ -25,6 +25,11 @@ first-parent history of `HEAD`. Supply an explicit range for a first
 release or a clone with missing tags. Merge commits are skipped, and
 individual commits brought in by a merge can still appear.
 
+Use `--first-parent` to follow the mainline and skip individual commits
+on merged branches. Combine it with `--include-merges` for a summary
+that uses merge commit titles. `--include-merges` also works with the
+default full history.
+
 For a component release, repeat `--path` to include commits touching any
 of the supplied Git pathspecs. Paths are relative to the selected directory.
 

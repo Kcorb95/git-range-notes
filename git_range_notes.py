@@ -130,12 +130,25 @@ def range_since_tag(repo: str) -> str:
     return f"refs/tags/{tag}..HEAD"
 
 
-def read_commits(repo: str, revision: str, paths: list[str]) -> list[Commit]:
+def read_commits(
+    repo: str,
+    revision: str,
+    paths: list[str],
+    *,
+    first_parent: bool = False,
+    include_merges: bool = False,
+) -> list[Commit]:
+    history_options = []
+    if first_parent:
+        history_options.append("--first-parent")
+    if not include_merges:
+        history_options.append("--no-merges")
+
     # NUL delimiters keep Unicode and punctuation in subjects intact.
     output = run_git(
         repo,
         "log",
-        "--no-merges",
+        *history_options,
         "--no-patch",
         "--no-notes",
         "--no-show-signature",
@@ -176,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
         help="include a Conventional Commits type (repeatable)",
     )
     parser.add_argument("--breaking-only", action="store_true", help="include only breaking changes")
+    parser.add_argument("--first-parent", action="store_true", help="follow the mainline of the selected history")
+    parser.add_argument("--include-merges", action="store_true", help="include merge commit messages")
     parser.add_argument(
         "--format", choices=("markdown", "json"), default="markdown",
         help="output format (default: markdown)",
@@ -189,7 +204,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         revision = range_since_tag(args.repo) if args.since_tag else (args.revision or "HEAD")
-        commits = read_commits(args.repo, revision, args.path)
+        commits = read_commits(
+            args.repo, revision, args.path,
+            first_parent=args.first_parent, include_merges=args.include_merges,
+        )
     except (OSError, RuntimeError) as error:
         parser.exit(1, f"git-range-notes: {error}\n")
 
