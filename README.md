@@ -73,7 +73,8 @@ Other messages appear under **Other changes**. Both `!` in a
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 subject and
 `BREAKING CHANGE` or `BREAKING-CHANGE` in the final footer block mark a
-commit as breaking. Breaking changes appear first.
+commit as breaking. Indent a continuation paragraph to keep it with the
+footer after a blank line. Breaking changes appear first.
 
 Use `--github-repo owner/project` to link commit IDs to GitHub when you
 paste Markdown into a release description. The command uses the supplied

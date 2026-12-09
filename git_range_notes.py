@@ -48,9 +48,15 @@ class Entry:
 
 
 def breaking_footer(body: str) -> str | None:
-    """Read a breaking-change trailer from the final paragraph of the commit body."""
-    paragraph = body.strip().rsplit("\n\n", 1)[-1]
-    lines = paragraph.splitlines()
+    """Read a breaking-change trailer and its indented continuation paragraphs."""
+    paragraphs = re.split(r"\n(?:[ \t]*\n)+", body.rstrip().lstrip("\n"))
+    start = len(paragraphs)
+    for index in range(len(paragraphs) - 1, -1, -1):
+        first_line = paragraphs[index].partition("\n")[0]
+        if not first_line.startswith((" ", "\t")) and FOOTER.fullmatch(first_line) is None:
+            break
+        start = index
+    lines = "\n".join(paragraphs[start:]).splitlines()
     if not lines or not FOOTER.fullmatch(lines[0]):
         return None
 
@@ -61,9 +67,10 @@ def breaking_footer(body: str) -> str | None:
             if details:
                 break
             is_breaking_token = footer["token"] in {"BREAKING CHANGE", "BREAKING-CHANGE"}
-            if is_breaking_token and footer["separator"].startswith(":"):
-                details.append(footer["value"])
-        elif details:
+            value = footer["value"].strip()
+            if is_breaking_token and footer["separator"].startswith(":") and value:
+                details.append(value)
+        elif details and line.strip():
             details.append(line.strip())
     return " ".join(details) if details else None
 

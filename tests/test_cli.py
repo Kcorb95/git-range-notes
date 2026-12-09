@@ -37,7 +37,7 @@ class ReleaseNotesCliTests(unittest.TestCase):
         cls.fix_sha = cls.commit(
             "cli/flags.txt",
             "fix(cli): revise flags",
-            "Update the CLI interface.\n\nBREAKING CHANGE: use the new flag\n  in scripts.\nRefs #42",
+            "Update the CLI interface.\n\nBREAKING CHANGE: use the new flag\n\n  in scripts.\nRefs #42",
             timestamp="2025-03-02T00:00:00Z",
         )
         cls.git("tag", "web-v2.0.0")
