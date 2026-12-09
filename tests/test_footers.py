@@ -9,7 +9,7 @@ class BreakingFooterTests(unittest.TestCase):
             "Describe the validation changes.\n\n"
             "BREAKING-CHANGE: Use --format json.\n\n"
             "\tMigrate the build command.\n\n"
-            "  Update any release wrappers.\n"
+            "  Update any release wrappers.\n\n"
             "Refs #42"
         )
         entry = classify(Commit("a" * 40, "fix(cli): replace option handling", body))

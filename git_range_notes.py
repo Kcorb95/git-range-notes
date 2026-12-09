@@ -50,9 +50,12 @@ class Entry:
 def breaking_footer(body: str) -> str | None:
     """Read a breaking-change trailer and its indented continuation paragraphs."""
     paragraphs = re.split(r"\n(?:[ \t]*\n)+", body.rstrip().lstrip("\n"))
-    start = len(paragraphs) - 1
-    while start and paragraphs[start].startswith((" ", "\t")):
-        start -= 1
+    start = len(paragraphs)
+    for index in range(len(paragraphs) - 1, -1, -1):
+        first_line = paragraphs[index].partition("\n")[0]
+        if not first_line.startswith((" ", "\t")) and FOOTER.fullmatch(first_line) is None:
+            break
+        start = index
     lines = "\n".join(paragraphs[start:]).splitlines()
     if not lines or not FOOTER.fullmatch(lines[0]):
         return None
