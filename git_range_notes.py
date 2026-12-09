@@ -28,6 +28,7 @@ FOOTER = re.compile(
     r"(?P<token>BREAKING CHANGE|[a-zA-Z][a-zA-Z0-9-]*)"
     r"(?P<separator>: +| (?=#))(?P<value>.+)"
 )
+LEADING_LIST_MARKER = re.compile(r"^([-+]|[0-9]{1,9}\.)(?= |$)")
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,9 @@ def classify(commit: Commit) -> Entry:
 def escape_markdown(value: str) -> str:
     """Keep headings and commit text on one line and escape Markdown syntax."""
     value = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", value).strip()
-    return re.sub(r"([\\`*_{}\[\]()<>#!~&|])", r"\\\1", value)
+    escaped = re.sub(r"([\\`*_{}\[\]()<>#!~&|])", r"\\\1", value)
+    # A marker at the start of an entry can otherwise introduce a nested list.
+    return LEADING_LIST_MARKER.sub(lambda match: match[0][:-1] + "\\" + match[0][-1], escaped)
 
 
 def render_markdown(
